@@ -4,6 +4,8 @@ const fs = require('fs');
 
 const DEBUG = process.argv.includes('--debug');
 
+app.setPath('userData', path.join(app.getPath('appData'), 'ChessMaster'));
+
 let mainWin;
 let chessWin;
 let currentConfig = {};
@@ -64,10 +66,31 @@ function createChessWindow() {
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: false,
+      partition: 'persist:chesscom',
     },
     title: 'Chess.com',
     icon: path.join(__dirname, 'assets', 'icon.ico'),
   });
+
+  const ses = chessWin.webContents.session;
+  if (!ses.__skCookies) {
+    ses.__skCookies = true;
+    ses.cookies.on('changed', (_e, cookie, _cause, removed) => {
+      if (removed || !cookie.session || !cookie.domain.includes('chess.com')) return;
+      const host = cookie.domain.replace(/^\./, '');
+      ses.cookies.set({
+        url: `https://${host}${cookie.path || '/'}`,
+        name: cookie.name,
+        value: cookie.value,
+        domain: cookie.domain,
+        path: cookie.path,
+        secure: cookie.secure,
+        httpOnly: cookie.httpOnly,
+        sameSite: cookie.sameSite,
+        expirationDate: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 365,
+      }).catch(() => {});
+    });
+  }
 
   const ua = chessWin.webContents.getUserAgent()
     .replace(/\s*Electron\/\S+/, '')
@@ -80,9 +103,34 @@ function createChessWindow() {
     });
   }
 
-  chessWin.webContents.on('dom-ready', () => injectScript(chessWin));
+  const hideAds = [
+    '#board-layout-ad', '.board-layout-ad', '[class*="ad-slot"]', '[class*="ad-wrapper"]',
+    '[class*="sidebar-ad"]', '[class*="ad-container"]', '[id^="google_ads"]',
+    'iframe[id^="google_ads"]', 'ins.adsbygoogle', '[data-ad-slot]', '[id*="-ad-"]',
+  ].join(',') + '{display:none!important}';
+  chessWin.webContents.on('dom-ready', () => {
+    chessWin.webContents.insertCSS(hideAds).catch(() => {});
+    injectScript(chessWin);
+  });
   chessWin.loadURL('https://www.chess.com/play/computer');
 
+  const wc = chessWin.webContents;
+  const recover = () => { if (!wc.isDestroyed()) wc.reload(); };
+  wc.on('render-process-gone', recover);
+  wc.on('did-fail-load', (_e, code, _d, _u, isMain) => {
+    if (isMain && code !== -3) setTimeout(recover, 1500);
+  });
+  wc.on('did-finish-load', () => {
+    setTimeout(async () => {
+      if (wc.isDestroyed()) return;
+      const blank = await wc.executeJavaScript(
+        `!document.body || document.body.innerText.trim().length < 20 && !document.querySelector('canvas, wc-chess-board, chess-board')`
+      ).catch(() => false);
+      if (blank) recover();
+    }, 6000);
+  });
+
+  chessWin.on('close', () => { ses.cookies.flushStore().catch(() => {}); });
   chessWin.on('closed', () => { chessWin = null; });
 }
 
