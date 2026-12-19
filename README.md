@@ -30,7 +30,7 @@ Chesshook's own settings, console and exploit windows are still available inside
 
 ## Download
 
-Get `SK-Chess-Master.exe` from the [Releases](../../releases) page. It is a single portable file, so there is nothing to install.
+Get `Chess-Master.exe` from the [Releases](../../releases) page. It is a single portable file, so there is nothing to install.
 
 Windows SmartScreen may warn you the first time, because the exe is not code-signed. Choose **More info**, then **Run anyway**. You can also build it yourself, as shown below.
 
@@ -43,7 +43,7 @@ Requires [Node.js](https://nodejs.org/) 18 or newer.
 ```bash
 npm install
 npm start          # run in development
-npm run build      # writes dist/SK-Chess-Master.exe
+npm run build      # writes dist/Chess-Master.exe
 ```
 
 ## Known limitations

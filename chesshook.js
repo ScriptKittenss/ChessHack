@@ -1201,7 +1201,10 @@
       min = max;
     }
 
-    const delay = (Math.floor(Math.random() * (max - min)) + min) - (performance.now() - lastEngineMoveCalcStartTime);
+    const spread = max - min;
+    let target = min + ((Math.random() + Math.random()) / 2) * spread;
+    if (Math.random() < 0.12) target += spread * (0.5 + Math.random());
+    const delay = Math.max(0, target - (performance.now() - lastEngineMoveCalcStartTime));
 
     resolveAfterMs(delay).then(() => {
       if (document.location.pathname.startsWith('/analysis')) {

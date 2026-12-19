@@ -10,12 +10,12 @@
   },
   "build": {
     "appId": "com.scriptkittens.chessmaster",
-    "productName": "SK Chess Master",
+    "productName": "Chess Master",
     "win": {
       "signAndEditExecutable": false,
       "target": "portable",
       "icon": "assets/icon.ico",
-      "artifactName": "SK-Chess-Master.exe"
+      "artifactName": "Chess-Master.exe"
     },
     "nsis": {
       "oneClick": true,
