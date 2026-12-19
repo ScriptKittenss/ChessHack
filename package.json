@@ -1,0 +1,41 @@
+{
+  "name": "sk-chess-master",
+  "version": "1.0.0",
+  "license": "AGPL-3.0-only",
+  "description": "Script Kittens Chess Master",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win --x64"
+  },
+  "build": {
+    "appId": "com.scriptkittens.chessmaster",
+    "productName": "SK Chess Master",
+    "win": {
+      "signAndEditExecutable": false,
+      "target": "portable",
+      "icon": "assets/icon.ico",
+      "artifactName": "SK-Chess-Master.exe"
+    },
+    "nsis": {
+      "oneClick": true,
+      "deleteAppDataOnUninstall": false
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "renderer/**/*",
+      "assets/**/*",
+      "chesshook.js",
+      "betafish.js",
+      "vasara.js"
+    ]
+  },
+  "devDependencies": {
+    "electron": "^28.0.0",
+    "electron-builder": "^24.0.0"
+  },
+  "allowScripts": {
+    "electron@28.3.3": true
+  }
+}

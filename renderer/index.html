@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chess Master</title>
+  <style>
+    :root {
+      --bg: #070405;
+      --raise: #0d0809;
+      --raise2: #160e0f;
+      --line: rgba(240, 228, 200, 0.07);
+      --line2: rgba(240, 228, 200, 0.16);
+      --text: #f0e4c8;
+      --muted: rgba(240, 228, 200, 0.6);
+      --accent: #e8553a;
+      --ok: #4fbf7f;
+      --serif: 'SK Georgia', Georgia, 'Times New Roman', serif;
+      --sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; background: var(--bg); }
+
+    body {
+      font-family: var(--sans);
+      font-size: 13px;
+      color: var(--text);
+      user-select: none;
+      overflow: hidden;
+    }
+
+    .app {
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      border: 1px solid var(--line2);
+      border-radius: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    button, input { font: inherit; color: inherit; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    /* Header */
+    .head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 12px 10px 22px;
+      -webkit-app-region: drag;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 30px; height: 30px; border-radius: 8px; }
+    .brand h1 {
+      font-family: var(--serif);
+      font-weight: 400;
+      font-size: 20px;
+      letter-spacing: -0.01em;
+      line-height: 1.1;
+    }
+    .brand p { margin-top: 2px; font-size: 11.5px; color: var(--muted); }
+
+    .win { display: flex; gap: 2px; -webkit-app-region: no-drag; }
+    .win button {
+      width: 36px; height: 28px;
+      display: grid; place-items: center;
+      background: none; border: 0; border-radius: 6px;
+      color: var(--muted); cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .win button svg { width: 10px; height: 10px; stroke: currentColor; stroke-width: 1.2; fill: none; }
+    .win button:hover { background: rgba(240, 228, 200, 0.08); color: var(--text); }
+    .win #close:hover { background: #c42b1c; color: #fff; }
+
+    /* Tabs */
+    .tabs {
+      position: relative;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      margin: 6px 22px 0;
+      border-bottom: 1px solid var(--line);
+    }
+    .tabs button {
+      background: none; border: 0;
+      padding: 10px 0 11px;
+      color: var(--muted);
+      font-weight: 500;
+      cursor: pointer;
+      transition: color 0.15s;
+    }
+    .tabs button:hover { color: var(--text); }
+    .tabs button.on { color: var(--text); }
+    .tabs .bar {
+      position: absolute; left: 0; bottom: -1px;
+      width: calc(100% / 3); height: 2px;
+      background: var(--accent);
+      transition: transform 0.25s cubic-bezier(.4, 0, .2, 1);
+    }
+
+    /* Body */
+    .body {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 6px 22px 10px;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(240, 228, 200, 0.18) transparent;
+    }
+    .body { scrollbar-width: none; }
+    .body::-webkit-scrollbar { display: none; }
+
+    .panel { display: none; animation: in 0.22s ease; }
+    .panel.on { display: block; }
+    @keyframes in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+
+    .group { padding: 14px 0; border-bottom: 1px solid var(--line); }
+    .group:last-child { border-bottom: 0; }
+    .group > h2 {
+      font-size: 11px; font-weight: 600;
+      letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    /* Master */
+    .master {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 16px 18px;
+      margin-top: 12px;
+      background: var(--raise);
+      border: 1px solid var(--line2);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: border-color 0.2s;
+    }
+    .master:has(input:checked) { border-color: rgba(232, 85, 58, 0.55); }
+    .master strong { display: block; font-family: var(--serif); font-weight: 400; font-size: 19px; margin-bottom: 3px; }
+    .master span.s { color: var(--muted); font-size: 12px; }
+
+    /* Switch: a physical rocker with a square key */
+    .switch { position: relative; width: 52px; height: 26px; flex-shrink: 0; cursor: pointer; }
+    .switch input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+    .switch i {
+      position: absolute; inset: 0; border-radius: 6px;
+      background: #030203;
+      border: 1px solid var(--line2);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
+      transition: background 0.2s, border-color 0.2s;
+    }
+    .switch i::after {
+      content: ''; position: absolute; top: 3px; left: 3px;
+      width: 18px; height: 18px; border-radius: 4px;
+      background: linear-gradient(#4a3f3a, #2e2624);
+      border: 1px solid rgba(240, 228, 200, 0.18);
+      transition: transform 0.22s cubic-bezier(.3, 1.3, .5, 1), background 0.2s, border-color 0.2s;
+    }
+    .switch input:checked + i { background: #1a0a07; border-color: rgba(232, 85, 58, 0.7); }
+    .switch input:checked + i::after {
+      transform: translateX(26px);
+      background: linear-gradient(#f06a4d, #d4472d);
+      border-color: rgba(255, 190, 170, 0.5);
+    }
+    .switch input:focus-visible + i { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+    /* Segmented */
+    .seg .pill {
+      position: absolute; top: 3px; bottom: 3px; left: 0; width: 0;
+      background: var(--text); border-radius: 6px;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+      transition: transform 0.28s cubic-bezier(.4, 0, .2, 1), width 0.28s cubic-bezier(.4, 0, .2, 1);
+      pointer-events: none;
+    }
+    .seg {
+      position: relative;
+      display: grid; grid-auto-flow: column; grid-auto-columns: 1fr;
+      gap: 0; padding: 3px;
+      background: var(--raise);
+      border: 1px solid var(--line2);
+      border-radius: 8px;
+      background: #030203;
+    }
+    .seg label { position: relative; }
+    .seg input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+    .seg span {
+      display: block; text-align: center; padding: 8px 4px;
+      border-radius: 7px; color: var(--muted);
+      transition: background 0.18s, color 0.18s;
+      pointer-events: none;
+    }
+    .seg label:hover input:not(:checked) + span { color: var(--text); }
+    .seg span { position: relative; z-index: 1; font-weight: 500; }
+    .seg input:checked + span { color: var(--bg); font-weight: 600; }
+    .seg input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+    .hint { margin-top: 9px; font-size: 12px; color: var(--muted); min-height: 16px; line-height: 1.4; }
+
+    /* Sliders */
+    .slider { margin-bottom: 14px; }
+    .slider:last-of-type { margin-bottom: 0; }
+    .slider .row { display: flex; justify-content: space-between; margin-bottom: 8px; color: var(--muted); }
+    .slider .row b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+    .slider .row b {
+      font-family: var(--serif); font-weight: 400; font-size: 17px; color: var(--text);
+    }
+    /* Slider: a ruler with ticks and a vertical needle */
+    input[type=range] {
+      -webkit-appearance: none; appearance: none;
+      width: 100%; height: 26px; background: transparent; cursor: pointer;
+      --fill: 20%;
+    }
+    input[type=range]::-webkit-slider-runnable-track {
+      height: 26px; border-radius: 4px;
+      background:
+        linear-gradient(90deg, rgba(232, 85, 58, 0.22) var(--fill), transparent var(--fill)),
+        repeating-linear-gradient(90deg, rgba(240, 228, 200, 0.2) 0 1px, transparent 1px 10%) bottom / 100% 7px no-repeat,
+        repeating-linear-gradient(90deg, rgba(240, 228, 200, 0.1) 0 1px, transparent 1px 2%) bottom / 100% 4px no-repeat,
+        #030203;
+      border: 1px solid var(--line2);
+      box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.8);
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 4px; height: 26px; margin-top: -1px;
+      border-radius: 1px; background: var(--accent);
+      box-shadow: 0 0 0 1px #070405;
+      transition: width 0.15s;
+    }
+    input[type=range]:hover::-webkit-slider-thumb,
+    input[type=range]:active::-webkit-slider-thumb { width: 6px; }
+
+    /* Option rows */
+    .opt {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 11px 0; cursor: pointer;
+      border-bottom: 1px solid var(--line);
+    }
+    .opt:last-child { border-bottom: 0; }
+    .opt b { display: block; font-weight: 500; margin-bottom: 2px; }
+    .opt small { color: var(--muted); font-size: 12px; }
+
+    /* Tools */
+    .tool {
+      display: flex; align-items: center; justify-content: space-between; gap: 14px;
+      padding: 13px 14px; margin-bottom: 8px;
+      background: var(--raise);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    .tool b { display: block; font-weight: 500; margin-bottom: 2px; }
+    .tool small { color: var(--muted); font-size: 12px; }
+    .tool button {
+      padding: 7px 14px; background: none;
+      border: 1px solid var(--line2); border-radius: 8px;
+      cursor: pointer; white-space: nowrap;
+      transition: background 0.15s, border-color 0.15s, color 0.15s;
+    }
+    .tool button:hover { background: var(--text); color: var(--bg); border-color: var(--text); }
+    .tool button:active { transform: translateY(1px); }
+
+    .locked { opacity: 0.38; pointer-events: none; }
+
+    /* Footer */
+    .foot { padding: 12px 22px 18px; border-top: 1px solid var(--line); }
+    .state {
+      display: flex; align-items: center; gap: 8px;
+      margin-bottom: 10px; font-size: 12px; color: var(--muted);
+    }
+    .state i { width: 7px; height: 7px; border-radius: 50%; background: rgba(240, 228, 200, 0.3); }
+    .state.on i { background: var(--ok); }
+
+    .go {
+      width: 100%; padding: 12px; border: 0; border-radius: 10px;
+      background: var(--accent); color: #fff;
+      font-weight: 600; font-size: 14px; cursor: pointer;
+      transition: filter 0.15s, transform 0.1s;
+    }
+    .go:hover { filter: brightness(1.1); }
+    .go:active { transform: translateY(1px); }
+    .go.running { background: var(--raise2); color: var(--text); border: 1px solid var(--line2); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="head">
+      <div class="brand">
+        <img src="../assets/icon.png" alt="" onerror="this.remove()" />
+        <div>
+          <h1>Chess Master</h1>
+          <p>by Script Kittens</p>
+        </div>
+      </div>
+      <div class="win">
+        <button id="min" aria-label="Minimize"><svg viewBox="0 0 12 12"><path d="M2 6h8"/></svg></button>
+        <button id="close" aria-label="Close"><svg viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg></button>
+      </div>
+    </header>
+
+    <nav class="tabs" id="tabs">
+      <button class="on" data-tab="play">Autoplay</button>
+      <button data-tab="helpers">Helpers</button>
+      <button data-tab="tools">Tools</button>
+      <span class="bar" id="bar"></span>
+    </nav>
+
+    <main class="body">
+      <section class="panel on" id="tab-play">
+        <label class="master" id="master">
+          <div>
+            <strong>Autoplay</strong>
+            <span class="s">Plays your side of the game for you</span>
+          </div>
+          <span class="switch"><input type="checkbox" id="autoMove" role="switch" /><i></i></span>
+        </label>
+
+        <div id="engineBlock">
+          <div class="group">
+            <h2>Play as</h2>
+            <div class="seg" role="radiogroup" aria-label="Play as">
+              <label><input type="radio" name="color" value="auto" checked /><span>Auto detect</span></label>
+              <label><input type="radio" name="color" value="white" /><span>White</span></label>
+              <label><input type="radio" name="color" value="black" /><span>Black</span></label>
+            </div>
+          </div>
+
+          <div class="group">
+            <h2>Engine</h2>
+            <div class="seg" role="radiogroup" aria-label="Engine">
+              <label><input type="radio" name="engine" value="betafish" checked /><span>Betafish</span></label>
+              <label><input type="radio" name="engine" value="cccp" /><span>CCCP</span></label>
+              <label><input type="radio" name="engine" value="random" /><span>Random</span></label>
+            </div>
+            <p class="hint" id="engineHint"></p>
+          </div>
+
+          <div class="group" id="thinkGroup">
+            <h2>Betafish thinking time</h2>
+            <div class="slider">
+              <div class="row"><span>Per move</span><b id="thinkOut">1000 ms</b></div>
+              <input type="range" id="thinkTime" min="0" max="10000" step="100" value="1000" aria-label="Betafish thinking time" />
+            </div>
+            <p class="hint">Longer thinking plays stronger but slower.</p>
+          </div>
+
+          <div class="group">
+            <h2>Time per move</h2>
+            <div class="slider">
+              <div class="row"><span>Fastest</span><b id="minOut">800 ms</b></div>
+              <input type="range" id="moveMin" min="0" max="5000" step="100" value="800" aria-label="Fastest move time" />
+            </div>
+            <div class="slider">
+              <div class="row"><span>Slowest</span><b id="maxOut">2000 ms</b></div>
+              <input type="range" id="moveMax" min="0" max="5000" step="100" value="2000" aria-label="Slowest move time" />
+            </div>
+            <p class="hint">Set both to 0 to move instantly.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel" id="tab-helpers">
+        <div class="group">
+          <h2>Game flow</h2>
+          <label class="opt">
+            <div><b>Queue next game</b><small>Starts a new game when one ends</small></div>
+            <span class="switch"><input type="checkbox" id="autoQueue" role="switch" checked /><i></i></span>
+          </label>
+          <label class="opt">
+            <div><b>Solve puzzles</b><small>Solves chess.com puzzles on the puzzle page</small></div>
+            <span class="switch"><input type="checkbox" id="solvePuzzles" role="switch" /><i></i></span>
+          </label>
+        </div>
+        <div class="group">
+          <h2>On the board</h2>
+          <label class="opt">
+            <div><b>Show threats</b><small>Marks hanging, pinned and mating pieces</small></div>
+            <span class="switch"><input type="checkbox" id="renderThreats" role="switch" checked /><i></i></span>
+          </label>
+        </div>
+        <div class="group">
+          <h2>Safety</h2>
+          <label class="opt">
+            <div><b>Legit mode</b><small>Turns the engine and autoplay off</small></div>
+            <span class="switch"><input type="checkbox" id="legitMode" role="switch" /><i></i></span>
+          </label>
+        </div>
+      </section>
+
+      <section class="panel" id="tab-tools">
+        <div class="group">
+          <h2>Computer games only</h2>
+          <div class="tool">
+            <div><b>Scholar's mate</b><small>Four-move win against the bot</small></div>
+            <button id="scholars">Run</button>
+          </div>
+          <div class="tool">
+            <div><b>Force draw</b><small>Ends the bot game in a draw</small></div>
+            <button id="draw">Run</button>
+          </div>
+          <p class="hint" id="exploitHint"></p>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <div class="state" id="state"><i></i><span id="stateText">Not running</span></div>
+      <button class="go" id="go">Launch chess.com</button>
+    </footer>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const radio = (name) => document.querySelector(`input[name="${name}"]:checked`).value;
+
+    const ENGINES = {
+      betafish: 'Strongest built-in engine, around 2300 Elo.',
+      cccp: 'Checkmate, check, capture, push. Plays weak chess.',
+      random: 'Plays a random legal move.',
+    };
+
+    let launched = false;
+
+    function getConfig() {
+      let min = parseInt($('moveMin').value, 10) || 0;
+      let max = parseInt($('moveMax').value, 10) || 0;
+      if (min > max) [min, max] = [max, min];
+      return {
+        engine: radio('engine'),
+        color: radio('color'),
+        autoMove: $('autoMove').checked,
+        moveMin: min,
+        moveMax: max,
+        thinkTime: parseInt($('thinkTime').value, 10) || 0,
+        autoQueue: $('autoQueue').checked,
+        renderThreats: $('renderThreats').checked,
+        solvePuzzles: $('solvePuzzles').checked,
+        legitMode: $('legitMode').checked,
+      };
+    }
+
+    function paintSliders() {
+      $('thinkGroup').style.display = radio('engine') === 'betafish' ? '' : 'none';
+      for (const [id, out] of [['moveMin', 'minOut'], ['moveMax', 'maxOut'], ['thinkTime', 'thinkOut']]) {
+        const el = $(id);
+        el.style.setProperty('--fill', (el.value / el.max) * 100 + '%');
+        $(out).textContent = el.value === '0' ? 'Instant' : el.value + ' ms';
+      }
+    }
+
+    function refresh() {
+      $('engineHint').textContent = ENGINES[radio('engine')];
+      const legit = $('legitMode').checked;
+      $('engineBlock').classList.toggle('locked', legit);
+      $('master').classList.toggle('locked', legit);
+      paintSliders();
+      if (launched) window.sk.updateConfig(getConfig());
+    }
+
+    document.querySelectorAll('input').forEach((el) => {
+      el.addEventListener('change', refresh);
+      if (el.type === 'range') el.addEventListener('input', paintSliders);
+    });
+
+    function placePills() {
+      document.querySelectorAll('.seg').forEach((seg) => {
+        let pill = seg.querySelector('.pill');
+        if (!pill) { pill = document.createElement('div'); pill.className = 'pill'; seg.prepend(pill); }
+        const on = seg.querySelector('input:checked');
+        if (!on) return;
+        const lab = on.parentElement;
+        pill.style.width = lab.offsetWidth + 'px';
+        pill.style.transform = `translateX(${lab.offsetLeft}px)`;
+      });
+    }
+    document.querySelectorAll('.seg input').forEach((el) => el.addEventListener('change', placePills));
+    placePills();
+    document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => requestAnimationFrame(placePills)));
+
+    const tabs = [...document.querySelectorAll('#tabs button')];
+    tabs.forEach((btn, i) => btn.addEventListener('click', () => {
+      tabs.forEach((b) => b.classList.toggle('on', b === btn));
+      document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === 'tab-' + btn.dataset.tab));
+      $('bar').style.transform = `translateX(${i * 100}%)`;
+    }));
+
+    $('go').addEventListener('click', () => {
+      window.sk.launchChess(getConfig());
+      launched = true;
+      $('go').textContent = 'Reopen chess.com';
+      $('go').classList.add('running');
+      $('state').classList.add('on');
+      $('stateText').textContent = 'Running. Changes apply live.';
+    });
+
+    function exploit(type) {
+      if (!launched) {
+        $('exploitHint').textContent = 'Launch chess.com first, then open a game against a bot.';
+        return;
+      }
+      $('exploitHint').textContent = 'Sent. Works only in a computer game.';
+      window.sk.updateConfig({ ...getConfig(), exploit: type });
+    }
+    $('scholars').addEventListener('click', () => exploit('scholarsMate'));
+    $('draw').addEventListener('click', () => exploit('forceDraw'));
+
+    $('min').addEventListener('click', () => window.sk.minimize());
+    $('close').addEventListener('click', () => window.sk.close());
+
+    refresh();
+  </script>
+</body>
+</html>
